@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>部首図鑑 - 保存機能付き</title>
+    <style>
+        :root { --main-color: #2e8b57; --bg-color: #fdfcf0; }
+        body { font-family: sans-serif; background-color: var(--bg-color); margin: 0; display: flex; height: 100vh; overflow: hidden; }
+        
+        /* サイドバー */
+        .sidebar { width: 400px; background: #fff; border-right: 4px solid var(--main-color); display: flex; flex-direction: column; }
+        .sidebar h2 { color: var(--main-color); text-align: center; padding: 15px; margin: 0; border-bottom: 2px solid #eee; }
+        .list-area { flex-grow: 1; overflow-y: auto; padding: 10px; }
+
+        /* 保存・読み込みボタンエリア */
+        .storage-btns { display: flex; gap: 5px; padding: 10px; background: #f0f0f0; border-top: 1px solid #ddd; }
+        .storage-btns button { flex: 1; padding: 8px; font-size: 12px; cursor: pointer; border-radius: 5px; border: 1px solid #ccc; background: #fff; }
+        .storage-btns button:hover { background: #e8e8e8; }
+
+        /* 部首追加エリア */
+        .sidebar-add-area { border-top: 2px solid var(--main-color); }
+        .add-toggle-header { 
+            background: #fffceb; padding: 10px; cursor: pointer; 
+            display: flex; justify-content: space-between; align-items: center;
+            font-size: 14px; font-weight: bold; border-bottom: 1px solid #ddd;
+        }
+        .add-toggle-header:hover { background: #fdf5d0; }
+        
+        #add-form-container { 
+            background: #fffceb; padding: 15px; 
+            display: none; 
+        }
+        
+        .sidebar-add-area input, .sidebar-add-area select { width: 100%; margin-bottom: 8px; padding: 8px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; }
+        .sidebar-add-btn { background: #ff8c00; color: white; border: none; padding: 10px; border-radius: 10px; cursor: pointer; font-weight: bold; width: 100%; }
+
+        .category-group { margin-top: 20px; }
+        .category-title { background: var(--main-color); color: white; padding: 5px 15px; border-radius: 20px; font-size: 14px; font-weight: bold; display: block; }
+        .radical-item { padding: 10px; margin: 5px 0; background: #f9fffb; border-radius: 8px; cursor: pointer; display: flex; justify-content: space-between; border: 1px solid #d0e8d0; font-size: 20px; font-weight: bold; }
+        .radical-name { font-size: 13px; color: #555; font-weight: normal; }
+
+        .content { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; align-items: center; }
+        .card { background: white; padding: 30px; border-radius: 25px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 90%; max-width: 650px; text-align: center; border: 3px solid var(--main-color); }
+        
+        .display-symbol { 
+            font-size: 120px; color: var(--main-color); margin: 0; 
+            font-family: "Meiryo", "MS PGothic", sans-serif; 
+        }
+        .display-name { font-size: 28px; margin: 10px 0; }
+        .description { text-align: left; background: #f0fff0; padding: 20px; border-left: 8px solid var(--main-color); margin: 20px 0; font-size: 18px; }
+        .example-kanji { font-size: 30px; letter-spacing: 8px; line-height: 1.6; word-break: break-all; font-family: "Meiryo", sans-serif; }
+        
+        .add-form { margin-top: 30px; padding: 20px; border: 2px dashed var(--main-color); border-radius: 20px; width: 90%; max-width: 650px; background: white; }
+        .add-btn { background: var(--main-color); color: white; border: none; padding: 12px; border-radius: 10px; cursor: pointer; width: 100%; font-size: 18px; }
+    </style>
+</head>
+<body>
+
+<div class="sidebar">
+    <h2>部首いちらん</h2>
+    <div id="radical-list" class="list-area"></div>
+    
+    <div class="storage-btns">
+        <button onclick="manualSave()">💾 データを保存</button>
+        <button onclick="manualLoad()">🔄 保存から読み込む</button>
+    </div>
+
+    <div class="sidebar-add-area">
+        <div class="add-toggle-header" onclick="toggleAddBar()">
+            <span>✨ 部首そのものを追加</span>
+            <span id="toggle-icon">▼</span>
+        </div>
+        <div id="add-form-container">
+            <select id="side-cat">
+                <option>へん（左側）</option><option>つくり（右側）</option><option>かんむり（上側）</option>
+                <option>あし（下側）</option><option>かまえ（囲い）</option><option>たれ（左・上）</option><option>にょう（左・下）</option>
+            </select>
+            <input type="text" id="side-symbol" placeholder="部首の形">
+            <input type="text" id="side-name" placeholder="部首の名前">
+            <button class="sidebar-add-btn" onclick="addRadicalToList()">リストに追加</button>
+        </div>
+    </div>
+</div>
+
+<div class="content">
+    <div id="welcome"><h1>🎒 漢字部首図鑑</h1><p>部首をえらんでね</p></div>
+    <div id="detail-card" class="card" style="display:none;">
+        <p class="display-symbol" id="target-symbol"></p>
+        <p class="display-name" id="target-name"></p>
+        <div class="description" id="target-desc"></div>
+        <div class="example-kanji" id="target-kanji"></div>
+        <button onclick="document.getElementById('input-area').style.display='block'" style="margin-top:15px; cursor:pointer;">➕ 漢字を書きたす</button>
+    </div>
+    <div class="add-form" id="input-area" style="display:none;">
+        <h3>✨ 漢字を追加</h3>
+        <input type="text" id="new-kanji" style="width:100%; padding:10px; margin-bottom:10px;">
+        <button class="add-btn" onclick="updateKanji()">図鑑をこうしん！</button>
+    </div>
+</div>
+
+<script>
+// データ本体
+let currentData = {
+    "へん（左側）": [
+        {s: '亻', n: 'にんべん', d: '「人」が左側にきた形。人の動作や様子を表します。', k: '休 先 代 他 仕 住 作 何 体 使 信 係 倍 候 借 側 健 停 働 備 伝 供 俳優 僚 仁 値 傷'},
+        {s: '氵', n: 'さんずい', d: '「水」から。海、川、液体に関係します。', k: '池 汽 海 泳 決 波 油 洋 注 消 深 流 湯 漢 港 温 湖 漁 満 浴 治 浅 法 清 潔 演 液 河 減 測 準 混 潮 源 激 済 洗'},
+        {s: '扌', n: 'てへん', d: '「手」から。手で行う動作を表します。', k: '打 投 持 拾 指 折 技 招 授 採 接 損 提 探 揮 操 担 捨 拡 択 描 批 抜 拠 挙 挑 振 掲'},
+        {s: '木', n: 'きへん', d: '木の種類、道具、建物に関係します。', k: '村 林 校 札 材 松 板 柱 根 植 械 様 標 梅 模 権 樹 棒 検 構 概 枢 析 格 桁 桟'},
+        {s: '魚', n: 'うおへん', d: '魚の種類や、魚の状態に関係します。', k: '魚 鮮 鯨 鮎 鰯 鰹 鯖 鯛 鮪'},
+        {s: '彳', n: 'ぎょうにんべん', d: '道の半分。行くこと、行いに関係します。', k: '役 彼 待 後 徒 径 得 往 復 徳 従 律 征 街'},
+        {s: '言', n: 'ごんべん', d: '言葉、話すことに関係します。', k: '計 記 語 読 話 詩 談 調 訓 試 説 課 議 謝 護 識 講 諸 誠 誕 訪 訳 認 討 評 設 証 許'},
+        {s: '金', n: 'かねへん', d: '金属、お金、かたい道具に関係します。', k: '銀 鉄 銅 銭 針 録 鏡 鋼 鈍 鉛 鋭 鋳 錬 錯 鍛'},
+        {s: '糸', n: 'いとへん', d: '糸、つなぐことに関係します。', k: '糸 紙 級 終 紀 約 組 細 絵 線 結 给 続 緑 練 網 綱 総 綿 編 績 織 縦 締 縮 絶 納 純 絹'},
+        {s: '口', n: 'くちへん', d: '口に関係する動作を表します。', k: '古 合 同 員 君 向 告知 呼 吸 鳴 唱 嘱 唯 喝 喚'},
+        {s: '土', n: 'つちへん', d: '地面、土地、場所に関係します。', k: '地 場 坂 均 域 城 埋 堤 塔 堪 塩 増 墳 境 壇 圧 墜 塀'},
+        {s: '女', n: 'おんなへん', d: '女性、優雅な様子に関係します。', k: '姉 妹 始 好 妻 婦 姿 娘 姻 媛 妙 嫉 嫌'},
+        {s: '忄', n: 'りっしんべん', d: '「心」から。感情、心の動きを表します。', k: '忙 快 怖 性 悔 悟 慎 慣 情 憶 悦 慨 恒 悔 惨 憤 憧 慢'},
+        {s: '阝', n: 'こざとへん', d: '丘を意味し、地形や防ぐことに関係します。', k: '院 階 陽 隊 陸 険 限 際 防 降 除 障 陛 陣 随 陪'},
+        {s: '日', n: 'ひへん', d: '太陽、時間、明るさに関係します。', k: '時 明 晴 昨 暗 晩 昭 暖 映 曜 暇 暑 暁 晒'}
+    ],
+    "つくり（右側）": [
+        {s: '刂', n: 'りっとう', d: '「刀」から。切る、分ける動作を表します。', k: '切 判 別 利 前 則 制 割 創 劇 刻 刊 副 列 刑 削 剰'},
+        {s: '欠', n: 'あくび', d: '不足、歌う、望むことを表します。', k: '次 欲 歌 歓 欧 欺 款'},
+        {s: '攵', n: 'のぶん', d: '打つ動作。動作を変えることを表します。', k: '改 放 政 教 救 敗 散 故 敬 数 整 敵 敏 敢 敷 赦'},
+        {s: '頁', n: 'おおがい', d: '頭や顔に関係します。', k: '頂 順 頭 類 顔 題 願 額 預 領 頃 頼 顕 顧 頻'},
+        {s: '隹', n: 'ふるとり', d: '鳥に関係する漢字に使われます。', k: '集 進 雑 難 雅 離 雄 雇 雁 雌 雛'},
+        {s: '力', n: 'ちから', d: '力、努力に関係します。', k: '助 勝 動 勉 加 功 努 勇 労 効 勢 務 勤'}
+    ],
+    "かんむり（上側）": [
+        {s: '宀', n: 'うかんむり', d: '屋根のある家。住居に関係します。', k: '安 完 官 室 宿 守 定 実 客 宮 察 寄 富 容 密 宴 寧 宵'},
+        {s: '艹', n: 'くさかんむり', d: '草や植物に関係します。', k: '花 草 茶 荷 苦 薬 葉 落 英 芽 芸 菜 若 蒸 蔵 著 茂 荒 蓄 薪 苗 葬 藩 藍'},
+        {s: '竹', n: 'たけかんむり', d: '竹、または竹製の道具に関係します。', k: '算 答 第 笛 等 箱 筆 管 笑 節 築 簡 筋 策 籍 範 篤 箸 筒'},
+        {s: '雨', n: 'あめかんむり', d: '雨や空の現象に関係します。', k: '雲 雪 電 震 霜 霧 露 霊 需 露 雰 霞'},
+        {s: '穴', n: 'あなかんむり', d: '穴、空間に関係します。', k: '空 究 窓 穴 窯 窃 窒 窮 窟 窪'},
+        {s: '亠', n: 'なべぶた', d: '上部を覆うものを表します。', k: '亡 京 夜 交 亮 享'},
+        {s: '癶', n: 'はつがしら', d: '登る、離れる動作を表します。', k: '登 発 葵'}
+    ],
+    "あし（下側）": [
+        {s: '灬', n: 'れっか', d: '「火」から。燃える、熱を表します。', k: '点 照 然 熱 無 熟 焦 煮 烈 煎 熙'},
+        {s: '貝', n: 'かい', d: 'お金、財産に関係します。', k: '負 買 貸 貯 貴 貨 賞 費 賀 賛 資 責 貧 貿 賦 贈 賭 購'},
+        {s: '心', n: 'こころ', d: '気持ち、考えに関係します。', k: '思 心 悪 意 感 急 想 息 悲 愛 念 必 応 恩 志 態 憲 忠 忘 怒 恋 惑 懸 慶'},
+        {s: '皿', n: 'さら', d: '食器や中に入れたものに関係します。', k: '盆 盟 盛 盗 盤 益 監 蓋 鑑'},
+        {s: '儿', n: 'ひとあし', d: '人の足の形。立つ、歩く動作を表します。', k: '兄 先 元 光 党 児 兆'}
+    ],
+    "かまえ（囲い）": [
+        {s: '囗', n: 'くにがまえ', d: '範囲、閉じ込めることを表します。', k: '四 園 回 国 図 囲 固 因 団 圏 困 囚 箇 欄'},
+        {s: '門', n: 'もんがまえ', d: '門の形。出入り口、空間に関係します。', k: '間 開 関 閣 閉 門 問 聞 閑 閲 闘 閥 闇'},
+        {s: '行', n: 'ぎょうがまえ', d: '行くこと、道に関係します。', k: '術 街 衛 衡 衍'},
+        {s: '冂', n: 'どうがまえ', d: '上部と左右を囲む形を表します。', k: '円 再 冊 内 岡'},
+        {s: '勹', n: 'つつみがまえ', d: '包むことを表します。', k: '包 句 旬 勾 勿'}
+    ],
+    "たれ（左・上）": [
+        {s: '广', n: 'まだれ', d: '屋根のある建物に関係します。', k: '広 店 庫 庭 度 康 底 府 序 座 庁 庶 廃 腐 廟 慶 鹿 磨'},
+        {s: '疒', n: 'やまいだれ', d: '病気や体の不調に関係します。', k: '病 疲 痛 療 症 疾 痴 痘 痕 痩 瘍 癒 痢'},
+        {s: '尸', n: 'しかばね', d: '人の体、住まいに関係します。', k: '屋 局 尺 層 展 届 尼 尾 屈 居 屏 履 属'},
+        {s: '厂', n: 'がんだれ', d: '崖（がけ）の形を表します。', k: '原 厚 厳 厄 厘'}
+    ],
+    "にょう（左・下）": [
+        {s: '辶', n: 'しんにょう', d: '進む、運ぶ、返す動作。この図鑑では一点しんにょうで表示します。', k: '遠 近 週 通 道 運 進 送 速 追 返 遊 選 達 辺 連 過 逆 述 造 退 適 迷 遺 逃 逐 遍 遣 遭 遮 遵'},
+        {s: '走', n: 'そうにょう', d: '走ることに関係します。', k: '起 越 超 赴 趨 趙 趣'},
+        {s: '廴', n: 'えんにょう', d: '長く歩く、建てる意味があります。', k: '建 延 廷'}
+    ]
+};
+
+let currentActive = null;
+
+// 【保存機能】
+function manualSave() {
+    localStorage.setItem('radicalData_manual', JSON.stringify(currentData));
+    alert("現在のデータをブラウザに保存しました！");
+}
+
+// 【読み込み機能】
+function manualLoad() {
+    const saved = localStorage.getItem('radicalData_manual');
+    if (saved) {
+        currentData = JSON.parse(saved);
+        renderList();
+        alert("保存されていたデータを読み込みました！");
+    } else {
+        alert("保存されたデータが見つかりません。");
+    }
+}
+
+function toggleAddBar() {
+    const container = document.getElementById('add-form-container');
+    const icon = document.getElementById('toggle-icon');
+    if (container.style.display === 'none' || container.style.display === '') {
+        container.style.display = 'block';
+        icon.innerText = '▲';
+    } else {
+        container.style.display = 'none';
+        icon.innerText = '▼';
+    }
+}
+
+function renderList() {
+    const list = document.getElementById('radical-list');
+    list.innerHTML = "";
+    for (const [cat, items] of Object.entries(currentData)) {
+        const group = document.createElement('div');
+        group.className = 'category-group';
+        group.innerHTML = `<span class="category-title">${cat}</span>`;
+        items.forEach(item => {
+            const div = document.createElement('div');
+            div.className = 'radical-item';
+            div.onclick = () => showDetail(item, cat);
+            div.innerHTML = `<span>${item.s}</span><span class="radical-name">${item.n}</span>`;
+            group.appendChild(div);
+        });
+        list.appendChild(group);
+    }
+}
+
+function showDetail(item, cat) {
+    currentActive = { ...item, cat: cat };
+    document.getElementById('welcome').style.display = 'none';
+    document.getElementById('detail-card').style.display = 'block';
+    document.getElementById('target-symbol').innerText = item.s;
+    document.getElementById('target-name').innerText = item.n;
+    document.getElementById('target-desc').innerText = item.d;
+    document.getElementById('target-kanji').innerText = item.k;
+}
+
+function addRadicalToList() {
+    const cat = document.getElementById('side-cat').value;
+    const s = document.getElementById('side-symbol').value;
+    const n = document.getElementById('side-name').value;
+    if(!s || !n) return;
+    currentData[cat].push({s: s, n: n, d: '新しく追加した部首です。', k: ''});
+    renderList();
+    document.getElementById('side-symbol').value = "";
+    document.getElementById('side-name').value = "";
+}
+
+function updateKanji() {
+    const newK = document.getElementById('new-kanji').value;
+    const idx = currentData[currentActive.cat].findIndex(i => i.s === currentActive.s);
+    currentData[currentActive.cat][idx].k = newK;
+    document.getElementById('target-kanji').innerText = newK;
+    document.getElementById('input-area').style.display = 'none';
+}
+
+renderList();
+</script>
+</body>
+</html>
